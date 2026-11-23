@@ -79,6 +79,41 @@ class InitInfoTest : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+#if defined(Q_OS_BSD4) && !defined(Q_OS_DARWIN)
+    // The BSDs have no /proc to read: the answers come from the platform itself.
+    void bsdPid1()
+    {
+        FakeSystem system;
+        system.setProcess(QStringLiteral("1"), QStringLiteral("systemd"));
+        QCOMPARE(Sonic::InitInfo::pid1(system.environment()), Pid1::BsdInit);
+    }
+
+    void bsdServiceManager()
+    {
+        FakeSystem system;
+        QCOMPARE(Sonic::InitInfo::serviceManager(system.environment()), ServiceManager::BsdRc);
+
+        // OpenRC replaces rc.d only when its scripts and openrc-run are both there.
+        QVERIFY(QDir().mkpath(system.fsRoot() + QStringLiteral("/etc/init.d")));
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", QByteArray());
+        QCOMPARE(Sonic::InitInfo::serviceManager(system.environment()), ServiceManager::BsdRc);
+        const QString bin = system.fsRoot() + QStringLiteral("/bin");
+        system.writeFile(bin + QStringLiteral("/openrc-run"), QStringLiteral("#!/bin/sh\n"));
+        QVERIFY(QFile::setPermissions(bin + QStringLiteral("/openrc-run"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("PATH", QFile::encodeName(bin));
+        const ServiceManager withOpenRC = Sonic::InitInfo::serviceManager(system.environment());
+        qputenv("PATH", path);
+        QCOMPARE(withOpenRC, ServiceManager::OpenRC);
+    }
+
+    void bsdSeatManagerSkipsProc()
+    {
+        FakeSystem system;
+        system.setProcess(QStringLiteral("100"), QStringLiteral("systemd-logind"));
+        QCOMPARE(Sonic::InitInfo::seatManager(system.environment()), SeatManager::None);
+    }
+#else
     void pid1_data()
     {
         QTest::addColumn<QString>("comm");
@@ -193,6 +228,7 @@ private Q_SLOTS:
         QVERIFY(QDir().mkpath(system.procRoot() + QStringLiteral("/999")));
         QCOMPARE(Sonic::InitInfo::seatManager(system.environment()), expected);
     }
+#endif
 
     void hasJournald()
     {
@@ -228,6 +264,7 @@ private Q_SLOTS:
         QTest::newRow("s6") << ServiceManager::S6 << 2;
         QTest::newRow("dinit") << ServiceManager::Dinit << 1;
         QTest::newRow("sysvinit") << ServiceManager::SysVinit << 1;
+        QTest::newRow("bsdrc") << ServiceManager::BsdRc << 9;
         QTest::newRow("unknown") << ServiceManager::Unknown << 1;
     }
 

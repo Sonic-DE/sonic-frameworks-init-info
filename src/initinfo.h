@@ -82,7 +82,7 @@ enum class ServiceManager {
  *
  * What manages seats and sessions.
  *
- * \value None No seat manager runs.
+ * \value None No seat manager runs or can be started by the system bus.
  * \value SystemdLogind systemd-logind.
  * \value Elogind elogind.
  * \value ConsoleKit2 ConsoleKit2.
@@ -144,7 +144,8 @@ SONICINITINFO_EXPORT ServiceManager serviceManager(const Environment& environmen
  *
  * The seat manager whose daemon is running; when several run, systemd-logind
  * comes first, then elogind, ConsoleKit2 and seatd. When built with Qt D-Bus,
- * name ownership on the system bus is an extra signal. \a environment says
+ * name ownership on the system bus is an extra signal, and so is a seat manager
+ * the bus starts on first use, as ConsoleKit2 is on FreeBSD. \a environment says
  * where to look.
  */
 SONICINITINFO_EXPORT SeatManager seatManager(const Environment& environment = {});
@@ -184,7 +185,8 @@ SONICINITINFO_EXPORT QString name(SeatManager value);
  * \fn int Sonic::InitInfo::defaultInitialVt(Sonic::InitInfo::ServiceManager manager)
  *
  * The VT a display manager starts on under \a manager: 2 where getty usually
- * owns VT 1 (OpenRC, runit, s6), else 1.
+ * owns VT 1 (OpenRC, runit, s6), 9 under BSD rc, whose /etc/ttys keeps VT 9
+ * (ttyv8) for X, else 1.
  */
 SONICINITINFO_EXPORT int defaultInitialVt(ServiceManager manager);
 }

@@ -171,6 +171,16 @@ namespace {
         if (consoleKit.isValid() && consoleKit.value()) {
             return SeatManager::ConsoleKit2;
         }
+        // Not running yet but started by the bus on first use, as ConsoleKit2 is on FreeBSD.
+        const QDBusReply<QStringList> activatable = bus.interface()->activatableServiceNames();
+        if (activatable.isValid()) {
+            if (activatable.value().contains(QStringLiteral("org.freedesktop.login1"))) {
+                return serviceManager(environment) == ServiceManager::Systemd ? SeatManager::SystemdLogind : SeatManager::Elogind;
+            }
+            if (activatable.value().contains(QStringLiteral("org.freedesktop.ConsoleKit"))) {
+                return SeatManager::ConsoleKit2;
+            }
+        }
         return SeatManager::None;
     }
 #endif
@@ -369,6 +379,9 @@ int defaultInitialVt(ServiceManager manager)
     case ServiceManager::Runit:
     case ServiceManager::S6:
         return 2;
+    case ServiceManager::BsdRc:
+        // ttyv0 is the system console and /etc/ttys runs getty on ttyv0-ttyv7; ttyv8 (VT 9) is kept for X.
+        return 9;
     default:
         return 1;
     }
